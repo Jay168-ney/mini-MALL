@@ -21,6 +21,7 @@ import com.minimall.modules.product.entity.PmsProduct;
 import com.minimall.modules.product.entity.PmsSku;
 import com.minimall.modules.product.service.PmsProductService;
 import com.minimall.modules.product.service.PmsSkuService;
+import com.minimall.modules.seckill.service.SeckillService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.context.ApplicationContext;
 import org.springframework.scheduling.annotation.Async;
@@ -46,6 +47,7 @@ public class OmsOrderService extends ServiceImpl<OmsOrderMapper, OmsOrder> {
     private final PmsSkuService skuService;
     private final SmsUserCouponService userCouponService;
     private final SmsCouponService couponService;
+    private final SeckillService seckillService;
     private final ApplicationContext applicationContext;
 
     private final Snowflake snowflake = IdUtil.getSnowflake(1, 1);
@@ -196,6 +198,9 @@ public class OmsOrderService extends ServiceImpl<OmsOrderMapper, OmsOrder> {
         order.setDiscountAmount(discountAmount);
         order.setPayAmount(totalAmount.subtract(discountAmount));
         order.setCouponId(usedUc != null ? usedUc.getCouponId() : null);
+        // Record the exact user-coupon row consumed so a later cancel/refund restores
+        // that row, not a sibling copy of the same template.
+        order.setUserCouponId(usedUc != null ? usedUc.getId() : null);
         save(order);
 
         // Save order items
@@ -371,19 +376,32 @@ public class OmsOrderService extends ServiceImpl<OmsOrderMapper, OmsOrder> {
             }
         }
         productService.clearCaches(); // stock restored -> evict cached product/hot lists
+        // Seckill orders: also give the unit back to the seckill session's stock
+        // (DB row + live counter). The per-user grab count is deliberately NOT reset —
+        // refunding must not let a user re-grab and farm the seckill reward coupon.
+        if (order.getSeckillProductId() != null) {
+            seckillService.restoreSeckillStock(order.getSeckillProductId());
+        }
         if (order.getCouponId() != null) {
             // Hand the user's coupon back (status 1 -> 0) and decrement template usage.
-            List<SmsUserCoupon> userCoupons = userCouponService.list(
-                    new LambdaQueryWrapper<SmsUserCoupon>()
-                            .eq(SmsUserCoupon::getUserId, userId)
-                            .eq(SmsUserCoupon::getCouponId, order.getCouponId())
-                            .eq(SmsUserCoupon::getStatus, 1)
-                            .last("LIMIT 1"));
+            // Scope to the exact row the order consumed (user_coupon_id) when available
+            // so sibling copies of the same template aren't reset by mistake.
+            LambdaQueryWrapper<SmsUserCoupon> wrapper = new LambdaQueryWrapper<SmsUserCoupon>()
+                    .eq(SmsUserCoupon::getUserId, userId)
+                    .eq(SmsUserCoupon::getCouponId, order.getCouponId())
+                    .eq(SmsUserCoupon::getStatus, 1);
+            if (order.getUserCouponId() != null) {
+                wrapper.eq(SmsUserCoupon::getId, order.getUserCouponId());
+            }
+            List<SmsUserCoupon> userCoupons = userCouponService.list(wrapper.last("LIMIT 1"));
             if (!userCoupons.isEmpty()) {
                 SmsUserCoupon uc = userCoupons.get(0);
-                uc.setStatus(0);
-                uc.setUsedTime(null);
-                userCouponService.updateById(uc);
+                // Conditional update: updateById would skip the null used_time, leaving
+                // a stale timestamp on the restored coupon.
+                userCouponService.update(new LambdaUpdateWrapper<SmsUserCoupon>()
+                        .eq(SmsUserCoupon::getId, uc.getId())
+                        .set(SmsUserCoupon::getStatus, 0)
+                        .set(SmsUserCoupon::getUsedTime, null));
             }
             couponService.update(null, new LambdaUpdateWrapper<SmsCoupon>()
                     .eq(SmsCoupon::getId, order.getCouponId())

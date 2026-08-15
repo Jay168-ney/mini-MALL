@@ -2,7 +2,9 @@ package com.minimall.modules.order.task;
 
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.baomidou.mybatisplus.core.conditions.update.LambdaUpdateWrapper;
+import com.minimall.modules.coupon.entity.SmsCoupon;
 import com.minimall.modules.coupon.entity.SmsUserCoupon;
+import com.minimall.modules.coupon.service.SmsCouponService;
 import com.minimall.modules.coupon.service.SmsUserCouponService;
 import com.minimall.modules.order.entity.OmsOrder;
 import com.minimall.modules.order.entity.OmsOrderItem;
@@ -34,6 +36,7 @@ public class OrderTimeoutTask {
     private final PmsProductService productService;
     private final PmsSkuService skuService;
     private final SmsUserCouponService userCouponService;
+    private final SmsCouponService couponService;
 
     private static final int TIMEOUT_MINUTES = 30;
 
@@ -91,17 +94,28 @@ public class OrderTimeoutTask {
         }
         productService.clearCaches(); // stock restored -> evict cached product/hot lists
 
-        // 归还优惠券
+        // 归还优惠券（精确到订单使用的那张券；旧订单无 user_coupon_id 时回退按模板查找）
         if (order.getCouponId() != null) {
-            SmsUserCoupon uc = userCouponService.getOne(
-                    new LambdaQueryWrapper<SmsUserCoupon>()
-                            .eq(SmsUserCoupon::getUserId, order.getUserId())
-                            .eq(SmsUserCoupon::getCouponId, order.getCouponId())
-                            .eq(SmsUserCoupon::getStatus, 1));
+            LambdaQueryWrapper<SmsUserCoupon> wrapper = new LambdaQueryWrapper<SmsUserCoupon>()
+                    .eq(SmsUserCoupon::getUserId, order.getUserId())
+                    .eq(SmsUserCoupon::getCouponId, order.getCouponId())
+                    .eq(SmsUserCoupon::getStatus, 1);
+            if (order.getUserCouponId() != null) {
+                wrapper.eq(SmsUserCoupon::getId, order.getUserCouponId());
+            }
+            SmsUserCoupon uc = userCouponService.list(wrapper.last("LIMIT 1")).stream()
+                    .findFirst().orElse(null);
             if (uc != null) {
-                uc.setStatus(0);
-                uc.setUsedTime(null);
-                userCouponService.updateById(uc);
+                // Conditional update: updateById would skip the null used_time, leaving
+                // a stale timestamp on the restored coupon.
+                userCouponService.update(new LambdaUpdateWrapper<SmsUserCoupon>()
+                        .eq(SmsUserCoupon::getId, uc.getId())
+                        .set(SmsUserCoupon::getStatus, 0)
+                        .set(SmsUserCoupon::getUsedTime, null));
+                // 同步回退模板使用数（与手动取消路径一致，避免 used_count 虚高）
+                couponService.update(null, new LambdaUpdateWrapper<SmsCoupon>()
+                        .eq(SmsCoupon::getId, order.getCouponId())
+                        .setSql("used_count = GREATEST(COALESCE(used_count, 0) - 1, 0)"));
             }
         }
 

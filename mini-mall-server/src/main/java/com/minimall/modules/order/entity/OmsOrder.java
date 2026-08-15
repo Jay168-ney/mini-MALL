@@ -17,6 +17,10 @@ public class OmsOrder {
     private BigDecimal discountAmount;
     private BigDecimal payAmount;
     private Long couponId;
+    /** The exact sms_user_coupon row consumed by this order (for precise restore). */
+    private Long userCouponId;
+    /** Set only for seckill orders (sms_seckill_product.id); null for normal orders. */
+    private Long seckillProductId;
     private Integer status; // -1:cancelled 0:pending 1:paid 2:shipped 3:completed
     private String receiverName;
     private String receiverPhone;

@@ -164,6 +164,35 @@ public class SeckillService {
         }
     }
 
+    /**
+     * Restore one unit of seckill stock (DB row + live counter) when a seckill order
+     * is refunded/cancelled. The per-user grab count is deliberately NOT reset —
+     * refunding must not let a user re-grab and farm the seckill reward coupon.
+     */
+    public void restoreSeckillStock(Long seckillProductId) {
+        // Give the unit back to the live counter only if the key still exists
+        // (a refund after the session's counter TTL expired must not resurrect it).
+        if (redisAvailable()) {
+            String stockKey = STOCK_KEY_PREFIX + seckillProductId;
+            try {
+                if (Boolean.TRUE.equals(redisTemplate.hasKey(stockKey))) {
+                    redisTemplate.opsForValue().increment(stockKey);
+                }
+            } catch (Exception e) {
+                log.error("Seckill stock restore (redis) failed", e);
+            }
+        } else {
+            synchronized (stockMap) {
+                AtomicInteger stock = stockMap.get(seckillProductId);
+                if (stock != null) stock.incrementAndGet();
+            }
+        }
+        // Restore the DB row count (createSeckillOrder decremented it exactly once).
+        seckillProductMapper.update(null, new LambdaUpdateWrapper<SmsSeckillProduct>()
+                .eq(SmsSeckillProduct::getId, seckillProductId)
+                .setSql("stock = stock + 1"));
+    }
+
     /** Refund one unit after a DB-side failure. */
     private void releaseAcquire(Long seckillProductId, Long userId) {
         if (redisAvailable()) {
@@ -340,6 +369,9 @@ public class SeckillService {
             order.setOrderNo(orderNo);
             order.setUserId(userId);
             order.setStatus(1);
+            // Marks this as a seckill order so a later refund can return the unit to
+            // the session's stock instead of only restoring the product/SKU stock.
+            order.setSeckillProductId(skProduct.getId());
             order.setTotalAmount(skProduct.getSeckillPrice());
             order.setPayAmount(skProduct.getSeckillPrice());
             order.setDiscountAmount(BigDecimal.ZERO);
