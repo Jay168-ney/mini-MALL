@@ -1,0 +1,84 @@
+/* ============================================================
+   H5 设计令牌层（Design Tokens）
+   品牌色 #e53e3e，统一卡片 / 渐变 / 阴影 / 字体
+   ============================================================ */
+:root {
+  --brand: #e53e3e;
+  --brand-dark: #b91c1c;
+  --brand-grad: linear-gradient(135deg, #e53e3e, #c53030);
+  --page-bg: #f6f6f8;
+  --card-radius: 14px;
+  --shadow-card: 0 2px 12px rgba(31, 20, 20, 0.06);
+  --shadow-brand: 0 6px 20px rgba(229, 62, 62, 0.25);
+  --text-main: #1a1a1a;
+  --text-sub: #666;
+  --text-muted: #999;
+
+  /* Vant 主题覆盖：统一品牌红，去掉默认 Vant 蓝/红混入 */
+  --van-primary-color: #e53e3e;
+  --van-danger-color: #e53e3e;
+  --van-button-primary-background: #e53e3e;
+  --van-button-primary-border-color: #e53e3e;
+  --van-button-danger-background: #e53e3e;
+  --van-button-danger-border-color: #e53e3e;
+  --van-button-primary-active-background: #b91c1c;
+  --van-button-danger-active-background: #b91c1c;
+  --van-tabbar-item-active-color: #e53e3e;
+  --van-tabs-bottom-bar-color: #e53e3e;
+  --van-tabs-bottom-bar-background: #e53e3e;
+  --van-rate-icon-full-color: #e53e3e;
+  --van-checkbox-checked-icon-color: #e53e3e;
+  --van-radio-checked-icon-color: #e53e3e;
+  --van-switch-on-background: #e53e3e;
+  --van-nav-bar-icon-color: #1a1a1a;
+  --van-nav-bar-title-text-color: #1a1a1a;
+  --van-tag-danger-background: #e53e3e;
+  --van-tag-primary-background: #e53e3e;
+  --van-swipe-indicator-inactive-background: #e53e3e;
+  --van-grid-item-icon-color: #e53e3e;
+  --van-grid-item-text-color: #666;
+
+  font-family: -apple-system, BlinkMacSystemFont, 'PingFang SC',
+    'Hiragino Sans GB', 'MiSans', 'Microsoft YaHei', sans-serif;
+  -webkit-font-smoothing: antialiased;
+}
+
+html, body {
+  background: var(--page-bg);
+  color: var(--text-main);
+}
+
+/* ---------- 工具类 ---------- */
+.card {
+  background: #fff;
+  border-radius: var(--card-radius);
+  box-shadow: var(--shadow-card);
+}
+
+.grad-btn.van-button--primary,
+.grad-btn.van-button--danger {
+  background-image: var(--brand-grad) !important;
+  border-color: transparent !important;
+  box-shadow: var(--shadow-brand);
+}
+
+.grad-header {
+  background-image: var(--brand-grad);
+}
+
+.price {
+  color: var(--brand);
+}
+
+/* ---------- 通用卡片内边距 / 顶栏 ---------- */
+.van-nav-bar {
+  background: #fff;
+}
+
+/* 商品卡统一 */
+.p-card {
+  background: #fff;
+  border-radius: var(--card-radius);
+  box-shadow: var(--shadow-card);
+  overflow: hidden;
+}

@@ -1,0 +1,41 @@
+# ============================================
+# Development profile — local dev environment
+# ============================================
+app:
+  dev-captcha: "8888"
+
+ai:
+  api-key: ${BAILIAN_API_KEY:demo-key}
+
+spring:
+  datasource:
+    url: jdbc:mysql://localhost:3306/mini_mall?useUnicode=true&characterEncoding=utf-8&serverTimezone=Asia/Shanghai&allowPublicKeyRetrieval=true&useSSL=false
+    username: root
+    password: 123456
+
+  autoconfigure:
+    exclude:
+      - org.redisson.spring.starter.RedissonAutoConfigurationV2
+
+  cache:
+    type: none
+
+jwt:
+  secret: mini-mall-secret-key-2026-august-dev-only
+
+mybatis-plus:
+  configuration:
+    log-impl: org.apache.ibatis.logging.stdout.StdOutImpl
+
+# Actuator - all endpoints open in dev
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info,metrics,env
+  endpoint:
+    health:
+      show-details: always
+  health:
+    redis:
+      enabled: false

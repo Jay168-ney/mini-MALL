@@ -1,0 +1,43 @@
+/* ============================================================
+   管理端设计令牌层：Element Plus 主题覆盖 + 卡片高级感
+   ============================================================ */
+:root {
+  --brand: #e53e3e;
+  --brand-dark: #b91c1c;
+
+  /* Element Plus 主色 → 品牌红（含各级 light / dark 派生色） */
+  --el-color-primary: #e53e3e;
+  --el-color-primary-light-3: #f08585;
+  --el-color-primary-light-5: #f5b3b3;
+  --el-color-primary-light-7: #fad4d4;
+  --el-color-primary-light-8: #fce3e3;
+  --el-color-primary-light-9: #fdf0f0;
+  --el-color-primary-dark-2: #b91c1c;
+
+  --el-border-radius-base: 8px;
+}
+
+html, body {
+  background: #f5f6fa;
+}
+
+/* 卡片统一圆角 + 柔和阴影 */
+.el-card {
+  border-radius: 12px;
+  box-shadow: 0 2px 12px rgba(31, 20, 20, 0.06);
+  border: none;
+}
+
+.el-dialog {
+  border-radius: 14px;
+}
+
+.el-button--primary {
+  box-shadow: 0 4px 12px rgba(229, 62, 62, 0.22);
+}
+
+/* 页面容器白卡片 */
+.table-wrap,
+.stats-row .stat-mini {
+  border-radius: 12px;
+}
