@@ -23,7 +23,7 @@ spring:
         url-pattern: /druid/*
         # Default creds are dev-only and non-trivial; override via DRUID_USERNAME/DRUID_PASSWORD in prod.
         login-username: ${DRUID_USERNAME:minimall-admin}
-        login-password: ${DRUID_PASSWORD:REDACTED_DRUID_PASSWORD}
+        login-password: ${DRUID_PASSWORD:change-me}
       filter:
         stat:
           enabled: true
@@ -75,11 +75,17 @@ springdoc:
     path: /v3/api-docs
   packages-to-scan: com.minimall.modules
 
-# AI Chat — 阿里云百炼 (OpenAI 兼容)
+# AI Chat — 阿里云百炼 (OpenAI 兼容，作为 Dify 不可用时的后备)
 ai:
   api-key: ${BAILIAN_API_KEY:demo-key}
   model: qwen-plus
   base-url: https://dashscope.aliyuncs.com/compatible-mode/v1
+
+# Dify 电商助手 — workflow app，经 POST /workflows/run 调用（生产默认关闭）
+dify:
+  enabled: false
+  base-url: ${DIFY_BASE_URL:http://localhost/v1}
+  api-key: ${DIFY_API_KEY:}
 
 logging:
   level:
